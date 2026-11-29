@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  TouchableOpacity,
   View,
 } from 'react-native';
 
@@ -22,6 +23,7 @@ export default function App() {
     try {
       setError(null);
       if (isRefresh) setRefreshing(true);
+      else setLoading(true);
 
       const response = await fetch(API_URL);
 
@@ -75,6 +77,9 @@ export default function App() {
       ) : error ? (
         <View style={styles.center}>
           <Text style={styles.error}>{error}</Text>
+          <TouchableOpacity style={styles.button} onPress={() => fetchUsers()}>
+            <Text style={styles.buttonText}>Retry</Text>
+          </TouchableOpacity>
         </View>
       ) : (
         <FlatList
@@ -145,6 +150,18 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: 'red',
     textAlign: 'center',
+    marginBottom: 12,
+  },
+  button: {
+    backgroundColor: '#2563eb',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  buttonText: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: 'bold',
   },
   empty: {
     textAlign: 'center',
