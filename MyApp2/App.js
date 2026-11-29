@@ -20,6 +20,13 @@ import {
 const API_URL = 'https://jsonplaceholder.typicode.com/users';
 const FAVORITES_KEY = 'favorites';
 
+const SORT_OPTIONS = [
+  { key: 'default', label: 'Default' },
+  { key: 'az', label: 'A–Z' },
+  { key: 'za', label: 'Z–A' },
+  { key: 'city', label: 'City' },
+];
+
 const AVATAR_COLORS = [
   '#2563eb',
   '#7c3aed',
@@ -111,6 +118,7 @@ export default function App() {
   const [filterBy, setFilterBy] = useState('city'); // 'city' or 'company'
   const [selectedFilter, setSelectedFilter] = useState(null); // null = All
   const [selectedUserId, setSelectedUserId] = useState(null); // user shown in the modal
+  const [sortBy, setSortBy] = useState('default'); // 'default' | 'az' | 'za' | 'city'
 
   const fetchUsers = useCallback(async (isRefresh = false) => {
     try {
@@ -233,6 +241,23 @@ export default function App() {
 
     return searchableText.includes(query);
   });
+
+  // Sort the filtered list based on the chosen sort option
+  const sortedData = useMemo(() => {
+    const list = [...filteredData];
+    if (sortBy === 'az') {
+      list.sort((a, b) => a.name.localeCompare(b.name));
+    } else if (sortBy === 'za') {
+      list.sort((a, b) => b.name.localeCompare(a.name));
+    } else if (sortBy === 'city') {
+      list.sort(
+        (a, b) =>
+          a.address.city.localeCompare(b.address.city) ||
+          a.name.localeCompare(b.name)
+      );
+    }
+    return list;
+  }, [filteredData, sortBy]);
 
   const selectedUser = data.find((user) => user.id === selectedUserId) || null;
 
@@ -508,6 +533,30 @@ export default function App() {
             ))}
           </View>
 
+          <View style={styles.sortRow}>
+            <Text style={styles.groupLabel}>Sort by:</Text>
+            {SORT_OPTIONS.map((option) => (
+              <TouchableOpacity
+                key={option.key}
+                style={[
+                  styles.groupButton,
+                  styles.sortButton,
+                  sortBy === option.key && styles.groupButtonActive,
+                ]}
+                onPress={() => setSortBy(option.key)}
+              >
+                <Text
+                  style={[
+                    styles.groupButtonText,
+                    sortBy === option.key && styles.groupButtonTextActive,
+                  ]}
+                >
+                  {option.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -562,7 +611,7 @@ export default function App() {
         </View>
       ) : (
         <FlatList
-          data={filteredData}
+          data={sortedData}
           keyExtractor={(item) => item.id.toString()}
           renderItem={renderItem}
           contentContainerStyle={styles.list}
@@ -662,6 +711,16 @@ const createStyles = (theme) =>
       alignItems: 'center',
       marginHorizontal: 16,
       marginBottom: 8,
+    },
+    sortRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      marginHorizontal: 16,
+      marginBottom: 8,
+    },
+    sortButton: {
+      marginBottom: 4,
     },
     groupLabel: {
       fontSize: 14,
