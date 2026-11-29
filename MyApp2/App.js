@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
+  Linking,
   SafeAreaView,
   StatusBar,
   StyleSheet,
@@ -24,6 +26,7 @@ const lightTheme = {
   inputBorder: '#dddddd',
   placeholder: '#999999',
   button: '#2563eb',
+  link: '#2563eb',
   error: 'red',
   spinner: '#2563eb',
 };
@@ -38,6 +41,7 @@ const darkTheme = {
   inputBorder: '#333333',
   placeholder: '#888888',
   button: '#3b82f6',
+  link: '#60a5fa',
   error: '#ff6b6b',
   spinner: '#ffffff',
 };
@@ -80,6 +84,29 @@ export default function App() {
     fetchUsers();
   }, [fetchUsers]);
 
+  const openLink = async (url, failMessage) => {
+    try {
+      const supported = await Linking.canOpenURL(url);
+      if (!supported) {
+        Alert.alert('Not available', failMessage);
+        return;
+      }
+      await Linking.openURL(url);
+    } catch (err) {
+      Alert.alert('Error', failMessage);
+    }
+  };
+
+  const callPhone = (phone) => {
+    // Keep only digits and "+" (removes spaces, dashes, parentheses, and extensions like "x56442")
+    const cleaned = phone.split(/x/i)[0].replace(/[^\d+]/g, '');
+    openLink(`tel:${cleaned}`, 'This device cannot make phone calls.');
+  };
+
+  const sendEmail = (email) => {
+    openLink(`mailto:${email}`, 'No email app is available on this device.');
+  };
+
   const query = search.trim().toLowerCase();
 
   const filteredData = data.filter((user) => {
@@ -101,8 +128,21 @@ export default function App() {
     <View style={styles.card}>
       <Text style={styles.name}>{item.name}</Text>
       <Text style={styles.text}>Username: {item.username}</Text>
-      <Text style={styles.text}>Email: {item.email}</Text>
-      <Text style={styles.text}>Phone: {item.phone}</Text>
+
+      <Text style={styles.text}>
+        Email:{' '}
+        <Text style={styles.link} onPress={() => sendEmail(item.email)}>
+          {item.email}
+        </Text>
+      </Text>
+
+      <Text style={styles.text}>
+        Phone:{' '}
+        <Text style={styles.link} onPress={() => callPhone(item.phone)}>
+          {item.phone}
+        </Text>
+      </Text>
+
       <Text style={styles.text}>City: {item.address.city}</Text>
       <Text style={styles.text}>Company: {item.company.name}</Text>
     </View>
@@ -246,6 +286,10 @@ const createStyles = (theme) =>
     text: {
       fontSize: 16,
       color: theme.text,
+    },
+    link: {
+      color: theme.link,
+      textDecorationLine: 'underline',
     },
     error: {
       fontSize: 16,
