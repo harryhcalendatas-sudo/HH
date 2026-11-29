@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -17,6 +18,7 @@ import {
 } from 'react-native';
 
 const API_URL = 'https://jsonplaceholder.typicode.com/users';
+const FAVORITES_KEY = 'favorites';
 
 const AVATAR_COLORS = [
   '#2563eb',
@@ -104,6 +106,7 @@ export default function App() {
   const [lastUpdated, setLastUpdated] = useState(null); // time of last successful load
   const [search, setSearch] = useState('');
   const [favorites, setFavorites] = useState([]);
+  const [favoritesLoaded, setFavoritesLoaded] = useState(false); // true once saved favorites are read
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [filterBy, setFilterBy] = useState('city'); // 'city' or 'company'
   const [selectedFilter, setSelectedFilter] = useState(null); // null = All
@@ -135,6 +138,29 @@ export default function App() {
   useEffect(() => {
     fetchUsers();
   }, [fetchUsers]);
+
+  // Load saved favorites when the app opens
+  useEffect(() => {
+    const loadFavorites = async () => {
+      try {
+        const saved = await AsyncStorage.getItem(FAVORITES_KEY);
+        if (saved) setFavorites(JSON.parse(saved));
+      } catch (err) {
+        // If loading fails, just start with no favorites
+      } finally {
+        setFavoritesLoaded(true);
+      }
+    };
+    loadFavorites();
+  }, []);
+
+  // Save favorites every time they change
+  useEffect(() => {
+    if (!favoritesLoaded) return; // prevents the initial [] from overwriting saved data
+    AsyncStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites)).catch(
+      () => {}
+    );
+  }, [favorites, favoritesLoaded]);
 
   const openLink = async (url, failMessage) => {
     try {
