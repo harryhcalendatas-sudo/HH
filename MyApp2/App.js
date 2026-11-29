@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
+  Animated,
   FlatList,
   Linking,
   Modal,
@@ -56,6 +56,7 @@ const lightTheme = {
   divider: '#eeeeee',
   error: 'red',
   spinner: '#2563eb',
+  skeleton: '#e2e2e2',
 };
 
 const darkTheme = {
@@ -74,6 +75,7 @@ const darkTheme = {
   divider: '#333333',
   error: '#ff6b6b',
   spinner: '#ffffff',
+  skeleton: '#333333',
 };
 
 // Gets initials from a name, e.g. "Leanne Graham" -> "LG", "Mrs. Dennis Schulist" -> "DS"
@@ -102,6 +104,78 @@ const formatTime = (date) =>
     second: '2-digit',
   });
 
+// Grey placeholder cards with a pulsing animation, shown while the first load runs
+function SkeletonList({ theme }) {
+  const opacity = useRef(new Animated.Value(0.4)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, {
+          toValue: 1,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          toValue: 0.4,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [opacity]);
+
+  const bar = (width, height = 14, extra = {}) => ({
+    width,
+    height,
+    borderRadius: 6,
+    backgroundColor: theme.skeleton,
+    ...extra,
+  });
+
+  return (
+    <View style={{ paddingHorizontal: 16 }}>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <Animated.View
+          key={i}
+          style={{
+            opacity,
+            backgroundColor: theme.card,
+            padding: 12,
+            borderRadius: 8,
+            marginBottom: 10,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              marginBottom: 12,
+            }}
+          >
+            <View
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 22,
+                backgroundColor: theme.skeleton,
+                marginRight: 12,
+              }}
+            />
+            <View style={bar('55%', 18)} />
+          </View>
+          <View style={bar('40%', 14, { marginBottom: 8 })} />
+          <View style={bar('75%', 14, { marginBottom: 8 })} />
+          <View style={bar('60%', 14, { marginBottom: 8 })} />
+          <View style={bar('50%', 14)} />
+        </Animated.View>
+      ))}
+    </View>
+  );
+}
+
 export default function App() {
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
@@ -114,6 +188,7 @@ export default function App() {
   const [error, setError] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(null); // time of last successful load
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState(''); // search value after the user stops typing
   const [favorites, setFavorites] = useState([]);
   const [favoritesLoaded, setFavoritesLoaded] = useState(false); // true once saved favorites are read
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
@@ -148,6 +223,12 @@ export default function App() {
   useEffect(() => {
     fetchUsers();
   }, [fetchUsers]);
+
+  // Wait 300ms after the last keystroke before filtering the list
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   // Load saved favorites when the app opens
   useEffect(() => {
@@ -232,6 +313,12 @@ export default function App() {
     setSelectedFilter(null);
   };
 
+  // Clears the search box and the filter right away (no 300ms wait)
+  const clearSearch = () => {
+    setSearch('');
+    setDebouncedSearch('');
+  };
+
   const clearFilters = () => {
     setSelectedFilter(null);
     setShowFavoritesOnly(false);
@@ -243,7 +330,7 @@ export default function App() {
     return [...new Set(values)].sort((a, b) => a.localeCompare(b));
   }, [data, filterBy]);
 
-  const query = search.trim().toLowerCase();
+  const query = debouncedSearch.trim().toLowerCase();
 
   const filteredData = data.filter((user) => {
     if (showFavoritesOnly && !favorites.includes(user.id)) return false;
@@ -453,14 +540,14 @@ export default function App() {
   };
 
   const renderEmpty = () => {
-    const hasSearch = search.trim() !== '';
+    const hasSearch = debouncedSearch.trim() !== '';
     const hasFilters = selectedFilter !== null || showFavoritesOnly;
 
     let title = 'No users found';
     let message = 'There are no users to display.';
 
     if (hasSearch) {
-      message = `No results for "${search}". Try a different keyword.`;
+      message = `No results for "${debouncedSearch.trim()}". Try a different keyword.`;
     } else if (showFavoritesOnly && !selectedFilter) {
       title = 'No favorites yet';
       message = 'Tap the heart on a user to add them to your favorites.';
@@ -475,7 +562,7 @@ export default function App() {
         {hasSearch && (
           <TouchableOpacity
             style={[styles.button, styles.emptyButton]}
-            onPress={() => setSearch('')}
+            onPress={clearSearch}
           >
             <Text style={styles.buttonText}>Clear search</Text>
           </TouchableOpacity>
@@ -515,7 +602,7 @@ export default function App() {
         {search.length > 0 && (
           <TouchableOpacity
             style={styles.clearButton}
-            onPress={() => setSearch('')}
+            onPress={clearSearch}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             <Text style={styles.clearText}>✕</Text>
@@ -632,10 +719,7 @@ export default function App() {
       )}
 
       {loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={theme.spinner} />
-          <Text style={styles.text}>Loading...</Text>
-        </View>
+        <SkeletonList theme={theme} />
       ) : error ? (
         <View style={styles.center}>
           <Text style={styles.error}>{error}</Text>
