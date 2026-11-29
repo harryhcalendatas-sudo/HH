@@ -9,6 +9,7 @@ import {
   Platform,
   SafeAreaView,
   ScrollView,
+  Share,
   StatusBar,
   StyleSheet,
   Text,
@@ -208,6 +209,16 @@ export default function App() {
     openLink(url, 'Cannot open maps on this device.');
   };
 
+  const shareUser = async (user) => {
+    try {
+      await Share.share({
+        message: `${user.name}\nEmail: ${user.email}\nPhone: ${user.phone}\nCompany: ${user.company.name}`,
+      });
+    } catch (err) {
+      Alert.alert('Error', 'Could not share this contact.');
+    }
+  };
+
   const toggleFavorite = (id) => {
     setFavorites((current) =>
       current.includes(id)
@@ -375,22 +386,31 @@ export default function App() {
                   <Text style={styles.modalName}>{user.name}</Text>
                   <Text style={styles.modalUsername}>@{user.username}</Text>
 
-                  <TouchableOpacity
-                    style={[
-                      styles.favoriteButton,
-                      isFavorite && styles.favoriteButtonActive,
-                    ]}
-                    onPress={() => toggleFavorite(user.id)}
-                  >
-                    <Text
+                  <View style={styles.actionRow}>
+                    <TouchableOpacity
                       style={[
-                        styles.favoriteButtonText,
-                        isFavorite && styles.favoriteButtonTextActive,
+                        styles.favoriteButton,
+                        isFavorite && styles.favoriteButtonActive,
                       ]}
+                      onPress={() => toggleFavorite(user.id)}
                     >
-                      {isFavorite ? '♥ Favorited' : '♡ Add to favorites'}
-                    </Text>
-                  </TouchableOpacity>
+                      <Text
+                        style={[
+                          styles.favoriteButtonText,
+                          isFavorite && styles.favoriteButtonTextActive,
+                        ]}
+                      >
+                        {isFavorite ? '♥ Favorited' : '♡ Add to favorites'}
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[styles.favoriteButton, styles.shareButton]}
+                      onPress={() => shareUser(user)}
+                    >
+                      <Text style={styles.favoriteButtonText}>Share</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
 
                 <Text style={styles.sectionTitle}>Contact</Text>
@@ -938,6 +958,14 @@ const createStyles = (theme) =>
       borderRadius: 20,
       borderWidth: 1,
       borderColor: theme.heart,
+    },
+    actionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    shareButton: {
+      marginLeft: 8,
     },
     favoriteButtonActive: {
       backgroundColor: theme.heart,
