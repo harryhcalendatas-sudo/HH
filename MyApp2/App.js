@@ -80,9 +80,22 @@ export default function App() {
     fetchUsers();
   }, [fetchUsers]);
 
-  const filteredData = data.filter((user) =>
-    user.name.toLowerCase().includes(search.toLowerCase())
-  );
+  const query = search.trim().toLowerCase();
+
+  const filteredData = data.filter((user) => {
+    if (!query) return true;
+
+    const searchableText = [
+      user.name,
+      user.username,
+      user.email,
+      user.company.name,
+    ]
+      .join(' ')
+      .toLowerCase();
+
+    return searchableText.includes(query);
+  });
 
   const renderItem = ({ item }) => (
     <View style={styles.card}>
@@ -100,7 +113,7 @@ export default function App() {
       <Text style={styles.emptyTitle}>No users found</Text>
       <Text style={styles.empty}>
         {search.trim()
-          ? `No results for "${search}". Try a different name.`
+          ? `No results for "${search}". Try a different keyword.`
           : 'There are no users to display.'}
       </Text>
       {search.trim() !== '' && (
@@ -120,7 +133,7 @@ export default function App() {
       <View style={styles.searchContainer}>
         <TextInput
           style={styles.searchInput}
-          placeholder="Search by name..."
+          placeholder="Search name, username, email, company..."
           placeholderTextColor={theme.placeholder}
           value={search}
           onChangeText={setSearch}
