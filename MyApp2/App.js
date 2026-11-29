@@ -4,6 +4,7 @@ import {
   Alert,
   FlatList,
   Linking,
+  Modal,
   SafeAreaView,
   ScrollView,
   StatusBar,
@@ -40,6 +41,8 @@ const lightTheme = {
   button: '#2563eb',
   link: '#2563eb',
   heart: '#e11d48',
+  overlay: 'rgba(0, 0, 0, 0.5)',
+  divider: '#eeeeee',
   error: 'red',
   spinner: '#2563eb',
 };
@@ -56,6 +59,8 @@ const darkTheme = {
   button: '#3b82f6',
   link: '#60a5fa',
   heart: '#fb7185',
+  overlay: 'rgba(0, 0, 0, 0.7)',
+  divider: '#333333',
   error: '#ff6b6b',
   spinner: '#ffffff',
 };
@@ -93,6 +98,7 @@ export default function App() {
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [filterBy, setFilterBy] = useState('city'); // 'city' or 'company'
   const [selectedFilter, setSelectedFilter] = useState(null); // null = All
+  const [selectedUserId, setSelectedUserId] = useState(null); // user shown in the modal
 
   const fetchUsers = useCallback(async (isRefresh = false) => {
     try {
@@ -143,6 +149,10 @@ export default function App() {
     openLink(`mailto:${email}`, 'No email app is available on this device.');
   };
 
+  const openWebsite = (website) => {
+    openLink(`https://${website}`, 'Cannot open this website.');
+  };
+
   const toggleFavorite = (id) => {
     setFavorites((current) =>
       current.includes(id)
@@ -188,12 +198,18 @@ export default function App() {
     return searchableText.includes(query);
   });
 
+  const selectedUser = data.find((user) => user.id === selectedUserId) || null;
+
   const renderItem = ({ item }) => {
     const isFavorite = favorites.includes(item.id);
     const avatarColor = AVATAR_COLORS[item.id % AVATAR_COLORS.length];
 
     return (
-      <View style={styles.card}>
+      <TouchableOpacity
+        style={styles.card}
+        activeOpacity={0.8}
+        onPress={() => setSelectedUserId(item.id)}
+      >
         <View style={styles.cardHeader}>
           <View style={[styles.avatar, { backgroundColor: avatarColor }]}>
             <Text style={styles.avatarText}>{getInitials(item.name)}</Text>
@@ -229,7 +245,115 @@ export default function App() {
 
         <Text style={styles.text}>City: {item.address.city}</Text>
         <Text style={styles.text}>Company: {item.company.name}</Text>
-      </View>
+
+        <Text style={styles.hint}>Tap card for full details</Text>
+      </TouchableOpacity>
+    );
+  };
+
+  const renderDetailRow = (label, value, onPress) => (
+    <View style={styles.detailRow}>
+      <Text style={styles.detailLabel}>{label}</Text>
+      {onPress ? (
+        <Text style={[styles.detailValue, styles.link]} onPress={onPress}>
+          {value}
+        </Text>
+      ) : (
+        <Text style={styles.detailValue}>{value}</Text>
+      )}
+    </View>
+  );
+
+  const renderModal = () => {
+    const user = selectedUser;
+    const isFavorite = user ? favorites.includes(user.id) : false;
+    const avatarColor = user
+      ? AVATAR_COLORS[user.id % AVATAR_COLORS.length]
+      : AVATAR_COLORS[0];
+
+    return (
+      <Modal
+        visible={user !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSelectedUserId(null)}
+      >
+        <View style={styles.modalOverlay}>
+          {/* Tapping the dark area outside the card closes the modal */}
+          <TouchableOpacity
+            style={styles.modalBackdrop}
+            activeOpacity={1}
+            onPress={() => setSelectedUserId(null)}
+          />
+
+          {user && (
+            <View style={styles.modalCard}>
+              <ScrollView showsVerticalScrollIndicator={false}>
+                <View style={styles.modalHeader}>
+                  <View
+                    style={[
+                      styles.modalAvatar,
+                      { backgroundColor: avatarColor },
+                    ]}
+                  >
+                    <Text style={styles.modalAvatarText}>
+                      {getInitials(user.name)}
+                    </Text>
+                  </View>
+                  <Text style={styles.modalName}>{user.name}</Text>
+                  <Text style={styles.modalUsername}>@{user.username}</Text>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.favoriteButton,
+                      isFavorite && styles.favoriteButtonActive,
+                    ]}
+                    onPress={() => toggleFavorite(user.id)}
+                  >
+                    <Text
+                      style={[
+                        styles.favoriteButtonText,
+                        isFavorite && styles.favoriteButtonTextActive,
+                      ]}
+                    >
+                      {isFavorite ? '♥ Favorited' : '♡ Add to favorites'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                <Text style={styles.sectionTitle}>Contact</Text>
+                {renderDetailRow('Email', user.email, () =>
+                  sendEmail(user.email)
+                )}
+                {renderDetailRow('Phone', user.phone, () =>
+                  callPhone(user.phone)
+                )}
+                {renderDetailRow('Website', user.website, () =>
+                  openWebsite(user.website)
+                )}
+
+                <Text style={styles.sectionTitle}>Address</Text>
+                {renderDetailRow('Street', user.address.street)}
+                {renderDetailRow('Suite', user.address.suite)}
+                {renderDetailRow('City', user.address.city)}
+                {renderDetailRow('Zipcode', user.address.zipcode)}
+
+                <Text style={styles.sectionTitle}>Company</Text>
+                {renderDetailRow('Name', user.company.name)}
+                {renderDetailRow('Catchphrase', user.company.catchPhrase)}
+                {renderDetailRow('Business', user.company.bs)}
+              </ScrollView>
+
+              <TouchableOpacity
+                style={[styles.button, styles.closeButton]}
+                onPress={() => setSelectedUserId(null)}
+              >
+                <Text style={styles.buttonText}>Close</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      </Modal>
     );
   };
 
@@ -405,6 +529,8 @@ export default function App() {
           ListEmptyComponent={renderEmpty}
         />
       )}
+
+      {renderModal()}
     </SafeAreaView>
   );
 }
@@ -593,6 +719,11 @@ const createStyles = (theme) =>
       fontSize: 16,
       color: theme.text,
     },
+    hint: {
+      marginTop: 8,
+      fontSize: 13,
+      color: theme.mutedText,
+    },
     link: {
       color: theme.link,
       textDecorationLine: 'underline',
@@ -633,5 +764,94 @@ const createStyles = (theme) =>
     },
     emptyButton: {
       marginBottom: 8,
+    },
+
+    // Modal styles
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: theme.overlay,
+      justifyContent: 'flex-end',
+    },
+    modalBackdrop: {
+      ...StyleSheet.absoluteFillObject,
+    },
+    modalCard: {
+      backgroundColor: theme.card,
+      borderTopLeftRadius: 20,
+      borderTopRightRadius: 20,
+      padding: 20,
+      maxHeight: '85%',
+    },
+    modalHeader: {
+      alignItems: 'center',
+      marginBottom: 8,
+    },
+    modalAvatar: {
+      width: 72,
+      height: 72,
+      borderRadius: 36,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginBottom: 10,
+    },
+    modalAvatarText: {
+      color: '#ffffff',
+      fontSize: 26,
+      fontWeight: 'bold',
+    },
+    modalName: {
+      fontSize: 22,
+      fontWeight: 'bold',
+      color: theme.title,
+      textAlign: 'center',
+    },
+    modalUsername: {
+      fontSize: 15,
+      color: theme.mutedText,
+      marginBottom: 12,
+    },
+    favoriteButton: {
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: theme.heart,
+    },
+    favoriteButtonActive: {
+      backgroundColor: theme.heart,
+    },
+    favoriteButtonText: {
+      color: theme.heart,
+      fontWeight: '600',
+      fontSize: 14,
+    },
+    favoriteButtonTextActive: {
+      color: '#ffffff',
+    },
+    sectionTitle: {
+      fontSize: 14,
+      fontWeight: 'bold',
+      color: theme.mutedText,
+      textTransform: 'uppercase',
+      marginTop: 16,
+      marginBottom: 4,
+    },
+    detailRow: {
+      paddingVertical: 8,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.divider,
+    },
+    detailLabel: {
+      fontSize: 13,
+      color: theme.mutedText,
+      marginBottom: 2,
+    },
+    detailValue: {
+      fontSize: 16,
+      color: theme.text,
+    },
+    closeButton: {
+      marginTop: 16,
+      alignItems: 'center',
     },
   });
