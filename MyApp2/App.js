@@ -117,13 +117,24 @@ export default function App() {
 
       <Text style={styles.title}>Users List</Text>
 
-      <TextInput
-        style={styles.search}
-        placeholder="Search by name..."
-        placeholderTextColor={theme.placeholder}
-        value={search}
-        onChangeText={setSearch}
-      />
+      <View style={styles.searchContainer}>
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Search by name..."
+          placeholderTextColor={theme.placeholder}
+          value={search}
+          onChangeText={setSearch}
+        />
+        {search.length > 0 && (
+          <TouchableOpacity
+            style={styles.clearButton}
+            onPress={() => setSearch('')}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Text style={styles.clearText}>✕</Text>
+          </TouchableOpacity>
+        )}
+      </View>
 
       {loading ? (
         <View style={styles.center}>
@@ -166,17 +177,36 @@ const createStyles = (theme) =>
       marginBottom: 12,
       color: theme.title,
     },
-    search: {
+    searchContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
       backgroundColor: theme.inputBackground,
-      color: theme.text,
       marginHorizontal: 16,
       marginBottom: 12,
       paddingHorizontal: 12,
-      paddingVertical: 10,
       borderRadius: 8,
-      fontSize: 16,
       borderWidth: 1,
       borderColor: theme.inputBorder,
+    },
+    searchInput: {
+      flex: 1,
+      color: theme.text,
+      paddingVertical: 10,
+      fontSize: 16,
+    },
+    clearButton: {
+      marginLeft: 8,
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: theme.mutedText,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    clearText: {
+      color: '#ffffff',
+      fontSize: 12,
+      fontWeight: 'bold',
     },
     center: {
       flex: 1,
