@@ -58,6 +58,22 @@ export default function App() {
     </View>
   );
 
+  const renderEmpty = () => (
+    <View style={styles.emptyContainer}>
+      <Text style={styles.emptyTitle}>No users found</Text>
+      <Text style={styles.empty}>
+        {search.trim()
+          ? `No results for "${search}". Try a different name.`
+          : 'There are no users to display.'}
+      </Text>
+      {search.trim() !== '' && (
+        <TouchableOpacity style={styles.button} onPress={() => setSearch('')}>
+          <Text style={styles.buttonText}>Clear search</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+
   return (
     <SafeAreaView style={styles.container}>
       <Text style={styles.title}>Users List</Text>
@@ -89,9 +105,7 @@ export default function App() {
           contentContainerStyle={styles.list}
           refreshing={refreshing}
           onRefresh={() => fetchUsers(true)}
-          ListEmptyComponent={
-            <Text style={styles.empty}>No users found.</Text>
-          }
+          ListEmptyComponent={renderEmpty}
         />
       )}
     </SafeAreaView>
@@ -163,10 +177,21 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
   },
+  emptyContainer: {
+    alignItems: 'center',
+    marginTop: 40,
+    paddingHorizontal: 16,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333333',
+    marginBottom: 6,
+  },
   empty: {
     textAlign: 'center',
     fontSize: 16,
     color: '#777777',
-    marginTop: 20,
+    marginBottom: 16,
   },
 });
