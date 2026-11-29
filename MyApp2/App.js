@@ -16,6 +16,17 @@ import {
 
 const API_URL = 'https://jsonplaceholder.typicode.com/users';
 
+const AVATAR_COLORS = [
+  '#2563eb',
+  '#7c3aed',
+  '#db2777',
+  '#ea580c',
+  '#16a34a',
+  '#0891b2',
+  '#ca8a04',
+  '#dc2626',
+];
+
 const lightTheme = {
   background: '#f5f5f5',
   card: '#ffffff',
@@ -46,6 +57,20 @@ const darkTheme = {
   heart: '#fb7185',
   error: '#ff6b6b',
   spinner: '#ffffff',
+};
+
+// Gets initials from a name, e.g. "Leanne Graham" -> "LG", "Mrs. Dennis Schulist" -> "DS"
+const getInitials = (name) => {
+  const titles = ['mr', 'mrs', 'ms', 'dr', 'prof'];
+  const parts = name
+    .split(' ')
+    .map((part) => part.replace('.', ''))
+    .filter((part) => part && !titles.includes(part.toLowerCase()));
+
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0][0].toUpperCase();
+
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 };
 
 export default function App() {
@@ -139,11 +164,17 @@ export default function App() {
 
   const renderItem = ({ item }) => {
     const isFavorite = favorites.includes(item.id);
+    const avatarColor = AVATAR_COLORS[item.id % AVATAR_COLORS.length];
 
     return (
       <View style={styles.card}>
         <View style={styles.cardHeader}>
+          <View style={[styles.avatar, { backgroundColor: avatarColor }]}>
+            <Text style={styles.avatarText}>{getInitials(item.name)}</Text>
+          </View>
+
           <Text style={styles.name}>{item.name}</Text>
+
           <TouchableOpacity
             onPress={() => toggleFavorite(item.id)}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
@@ -359,9 +390,21 @@ const createStyles = (theme) =>
     },
     cardHeader: {
       flexDirection: 'row',
-      justifyContent: 'space-between',
       alignItems: 'center',
-      marginBottom: 4,
+      marginBottom: 8,
+    },
+    avatar: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginRight: 12,
+    },
+    avatarText: {
+      color: '#ffffff',
+      fontSize: 16,
+      fontWeight: 'bold',
     },
     name: {
       flex: 1,
