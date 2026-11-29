@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -14,29 +14,34 @@ const API_URL = 'https://jsonplaceholder.typicode.com/users';
 export default function App() {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState('');
 
-  useEffect(() => {
-    const fetchUsers = async () => {
-      try {
-        const response = await fetch(API_URL);
+  const fetchUsers = useCallback(async (isRefresh = false) => {
+    try {
+      setError(null);
+      if (isRefresh) setRefreshing(true);
 
-        if (!response.ok) {
-          throw new Error('Request failed with status ' + response.status);
-        }
+      const response = await fetch(API_URL);
 
-        const json = await response.json();
-        setData(json);
-      } catch (err) {
-        setError('Could not load data. Please check your connection and try again.');
-      } finally {
-        setLoading(false);
+      if (!response.ok) {
+        throw new Error('Request failed with status ' + response.status);
       }
-    };
 
-    fetchUsers();
+      const json = await response.json();
+      setData(json);
+    } catch (err) {
+      setError('Could not load data. Please check your connection and try again.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
 
   const filteredData = data.filter((user) =>
     user.name.toLowerCase().includes(search.toLowerCase())
@@ -77,6 +82,8 @@ export default function App() {
           keyExtractor={(item) => item.id.toString()}
           renderItem={renderItem}
           contentContainerStyle={styles.list}
+          refreshing={refreshing}
+          onRefresh={() => fetchUsers(true)}
           ListEmptyComponent={
             <Text style={styles.empty}>No users found.</Text>
           }
