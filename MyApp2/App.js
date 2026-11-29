@@ -1,18 +1,53 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   SafeAreaView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
+  useColorScheme,
   View,
 } from 'react-native';
 
 const API_URL = 'https://jsonplaceholder.typicode.com/users';
 
+const lightTheme = {
+  background: '#f5f5f5',
+  card: '#ffffff',
+  title: '#111111',
+  text: '#333333',
+  mutedText: '#777777',
+  inputBackground: '#ffffff',
+  inputBorder: '#dddddd',
+  placeholder: '#999999',
+  button: '#2563eb',
+  error: 'red',
+  spinner: '#2563eb',
+};
+
+const darkTheme = {
+  background: '#121212',
+  card: '#1e1e1e',
+  title: '#ffffff',
+  text: '#e5e5e5',
+  mutedText: '#aaaaaa',
+  inputBackground: '#1e1e1e',
+  inputBorder: '#333333',
+  placeholder: '#888888',
+  button: '#3b82f6',
+  error: '#ff6b6b',
+  spinner: '#ffffff',
+};
+
 export default function App() {
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === 'dark';
+  const theme = isDark ? darkTheme : lightTheme;
+  const styles = useMemo(() => createStyles(theme), [theme]);
+
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -78,18 +113,21 @@ export default function App() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+
       <Text style={styles.title}>Users List</Text>
 
       <TextInput
         style={styles.search}
         placeholder="Search by name..."
+        placeholderTextColor={theme.placeholder}
         value={search}
         onChangeText={setSearch}
       />
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" />
+          <ActivityIndicator size="large" color={theme.spinner} />
           <Text style={styles.text}>Loading...</Text>
         </View>
       ) : error ? (
@@ -114,86 +152,90 @@ export default function App() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f5f5f5',
-    paddingTop: 40,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 12,
-  },
-  search: {
-    backgroundColor: '#ffffff',
-    marginHorizontal: 16,
-    marginBottom: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 8,
-    fontSize: 16,
-    borderWidth: 1,
-    borderColor: '#dddddd',
-  },
-  center: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 16,
-  },
-  list: {
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-  },
-  card: {
-    backgroundColor: '#ffffff',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 10,
-  },
-  name: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginBottom: 4,
-  },
-  text: {
-    fontSize: 16,
-    color: '#333333',
-  },
-  error: {
-    fontSize: 16,
-    color: 'red',
-    textAlign: 'center',
-    marginBottom: 12,
-  },
-  button: {
-    backgroundColor: '#2563eb',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 8,
-  },
-  buttonText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    marginTop: 40,
-    paddingHorizontal: 16,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#333333',
-    marginBottom: 6,
-  },
-  empty: {
-    textAlign: 'center',
-    fontSize: 16,
-    color: '#777777',
-    marginBottom: 16,
-  },
-});
+const createStyles = (theme) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: theme.background,
+      paddingTop: 40,
+    },
+    title: {
+      fontSize: 24,
+      fontWeight: 'bold',
+      textAlign: 'center',
+      marginBottom: 12,
+      color: theme.title,
+    },
+    search: {
+      backgroundColor: theme.inputBackground,
+      color: theme.text,
+      marginHorizontal: 16,
+      marginBottom: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      borderRadius: 8,
+      fontSize: 16,
+      borderWidth: 1,
+      borderColor: theme.inputBorder,
+    },
+    center: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 16,
+    },
+    list: {
+      paddingHorizontal: 16,
+      paddingBottom: 16,
+    },
+    card: {
+      backgroundColor: theme.card,
+      padding: 12,
+      borderRadius: 8,
+      marginBottom: 10,
+    },
+    name: {
+      fontSize: 18,
+      fontWeight: 'bold',
+      marginBottom: 4,
+      color: theme.title,
+    },
+    text: {
+      fontSize: 16,
+      color: theme.text,
+    },
+    error: {
+      fontSize: 16,
+      color: theme.error,
+      textAlign: 'center',
+      marginBottom: 12,
+    },
+    button: {
+      backgroundColor: theme.button,
+      paddingHorizontal: 20,
+      paddingVertical: 10,
+      borderRadius: 8,
+    },
+    buttonText: {
+      color: '#ffffff',
+      fontSize: 16,
+      fontWeight: 'bold',
+    },
+    emptyContainer: {
+      alignItems: 'center',
+      marginTop: 40,
+      paddingHorizontal: 16,
+    },
+    emptyTitle: {
+      fontSize: 18,
+      fontWeight: 'bold',
+      color: theme.title,
+      marginBottom: 6,
+    },
+    empty: {
+      textAlign: 'center',
+      fontSize: 16,
+      color: theme.mutedText,
+      marginBottom: 16,
+    },
+  });
