@@ -5,6 +5,7 @@ import {
   FlatList,
   Linking,
   SafeAreaView,
+  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
@@ -73,6 +74,10 @@ const getInitials = (name) => {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 };
 
+// Gets the value of a user for the chosen filter type
+const getFilterValue = (user, filterBy) =>
+  filterBy === 'city' ? user.address.city : user.company.name;
+
 export default function App() {
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
@@ -86,6 +91,8 @@ export default function App() {
   const [search, setSearch] = useState('');
   const [favorites, setFavorites] = useState([]);
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
+  const [filterBy, setFilterBy] = useState('city'); // 'city' or 'company'
+  const [selectedFilter, setSelectedFilter] = useState(null); // null = All
 
   const fetchUsers = useCallback(async (isRefresh = false) => {
     try {
@@ -144,10 +151,29 @@ export default function App() {
     );
   };
 
+  const changeFilterBy = (type) => {
+    setFilterBy(type);
+    setSelectedFilter(null);
+  };
+
+  const clearFilters = () => {
+    setSelectedFilter(null);
+    setShowFavoritesOnly(false);
+  };
+
+  // Unique, sorted list of cities or companies for the filter buttons
+  const filterOptions = useMemo(() => {
+    const values = data.map((user) => getFilterValue(user, filterBy));
+    return [...new Set(values)].sort((a, b) => a.localeCompare(b));
+  }, [data, filterBy]);
+
   const query = search.trim().toLowerCase();
 
   const filteredData = data.filter((user) => {
     if (showFavoritesOnly && !favorites.includes(user.id)) return false;
+    if (selectedFilter && getFilterValue(user, filterBy) !== selectedFilter) {
+      return false;
+    }
     if (!query) return true;
 
     const searchableText = [
@@ -208,23 +234,39 @@ export default function App() {
   };
 
   const renderEmpty = () => {
+    const hasSearch = search.trim() !== '';
+    const hasFilters = selectedFilter !== null || showFavoritesOnly;
+
     let title = 'No users found';
     let message = 'There are no users to display.';
 
-    if (showFavoritesOnly && !search.trim()) {
+    if (hasSearch) {
+      message = `No results for "${search}". Try a different keyword.`;
+    } else if (showFavoritesOnly && !selectedFilter) {
       title = 'No favorites yet';
       message = 'Tap the heart on a user to add them to your favorites.';
-    } else if (search.trim()) {
-      message = `No results for "${search}". Try a different keyword.`;
+    } else if (hasFilters) {
+      message = 'No users match the selected filters.';
     }
 
     return (
       <View style={styles.emptyContainer}>
         <Text style={styles.emptyTitle}>{title}</Text>
         <Text style={styles.empty}>{message}</Text>
-        {search.trim() !== '' && (
-          <TouchableOpacity style={styles.button} onPress={() => setSearch('')}>
+        {hasSearch && (
+          <TouchableOpacity
+            style={[styles.button, styles.emptyButton]}
+            onPress={() => setSearch('')}
+          >
             <Text style={styles.buttonText}>Clear search</Text>
+          </TouchableOpacity>
+        )}
+        {hasFilters && (
+          <TouchableOpacity
+            style={[styles.button, styles.emptyButton]}
+            onPress={clearFilters}
+          >
+            <Text style={styles.buttonText}>Clear filters</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -274,6 +316,71 @@ export default function App() {
           </Text>
         </TouchableOpacity>
       </View>
+
+      {!loading && !error && (
+        <View style={styles.groupSection}>
+          <View style={styles.groupRow}>
+            <Text style={styles.groupLabel}>Filter by:</Text>
+            {['city', 'company'].map((type) => (
+              <TouchableOpacity
+                key={type}
+                style={[
+                  styles.groupButton,
+                  filterBy === type && styles.groupButtonActive,
+                ]}
+                onPress={() => changeFilterBy(type)}
+              >
+                <Text
+                  style={[
+                    styles.groupButtonText,
+                    filterBy === type && styles.groupButtonTextActive,
+                  ]}
+                >
+                  {type === 'city' ? 'City' : 'Company'}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.chipScroll}
+            contentContainerStyle={styles.chipContent}
+          >
+            <TouchableOpacity
+              style={[styles.chip, selectedFilter === null && styles.chipActive]}
+              onPress={() => setSelectedFilter(null)}
+            >
+              <Text
+                style={[
+                  styles.chipText,
+                  selectedFilter === null && styles.chipTextActive,
+                ]}
+              >
+                All
+              </Text>
+            </TouchableOpacity>
+
+            {filterOptions.map((option) => {
+              const isActive = selectedFilter === option;
+              return (
+                <TouchableOpacity
+                  key={option}
+                  style={[styles.chip, isActive && styles.chipActive]}
+                  onPress={() => setSelectedFilter(isActive ? null : option)}
+                >
+                  <Text
+                    style={[styles.chipText, isActive && styles.chipTextActive]}
+                  >
+                    {option}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
 
       {loading ? (
         <View style={styles.center}>
@@ -372,6 +479,68 @@ const createStyles = (theme) =>
     filterTextActive: {
       color: '#ffffff',
     },
+    groupSection: {
+      marginBottom: 12,
+    },
+    groupRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginHorizontal: 16,
+      marginBottom: 8,
+    },
+    groupLabel: {
+      fontSize: 14,
+      color: theme.mutedText,
+      marginRight: 8,
+    },
+    groupButton: {
+      paddingHorizontal: 14,
+      paddingVertical: 6,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: theme.inputBorder,
+      backgroundColor: theme.inputBackground,
+      marginRight: 8,
+    },
+    groupButtonActive: {
+      backgroundColor: theme.button,
+      borderColor: theme.button,
+    },
+    groupButtonText: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: theme.text,
+    },
+    groupButtonTextActive: {
+      color: '#ffffff',
+    },
+    chipScroll: {
+      flexGrow: 0,
+    },
+    chipContent: {
+      paddingHorizontal: 16,
+    },
+    chip: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: theme.inputBorder,
+      backgroundColor: theme.inputBackground,
+      marginRight: 8,
+    },
+    chipActive: {
+      backgroundColor: theme.button,
+      borderColor: theme.button,
+    },
+    chipText: {
+      fontSize: 14,
+      color: theme.text,
+    },
+    chipTextActive: {
+      color: '#ffffff',
+      fontWeight: '600',
+    },
     center: {
       flex: 1,
       justifyContent: 'center',
@@ -461,5 +630,8 @@ const createStyles = (theme) =>
       fontSize: 16,
       color: theme.mutedText,
       marginBottom: 16,
+    },
+    emptyButton: {
+      marginBottom: 8,
     },
   });
