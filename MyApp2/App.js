@@ -83,6 +83,14 @@ const getInitials = (name) => {
 const getFilterValue = (user, filterBy) =>
   filterBy === 'city' ? user.address.city : user.company.name;
 
+// Formats a Date like "3:45:12 PM"
+const formatTime = (date) =>
+  date.toLocaleTimeString([], {
+    hour: 'numeric',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+
 export default function App() {
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
@@ -93,6 +101,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
+  const [lastUpdated, setLastUpdated] = useState(null); // time of last successful load
   const [search, setSearch] = useState('');
   const [favorites, setFavorites] = useState([]);
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
@@ -114,6 +123,7 @@ export default function App() {
 
       const json = await response.json();
       setData(json);
+      setLastUpdated(new Date());
     } catch (err) {
       setError('Could not load data. Please check your connection and try again.');
     } finally {
@@ -403,6 +413,12 @@ export default function App() {
 
       <Text style={styles.title}>Users List</Text>
 
+      {lastUpdated && (
+        <Text style={styles.lastUpdated}>
+          {refreshing ? 'Updating...' : `Last updated: ${formatTime(lastUpdated)}`}
+        </Text>
+      )}
+
       <View style={styles.searchContainer}>
         <TextInput
           style={styles.searchInput}
@@ -548,6 +564,13 @@ const createStyles = (theme) =>
       textAlign: 'center',
       marginBottom: 12,
       color: theme.title,
+    },
+    lastUpdated: {
+      textAlign: 'center',
+      fontSize: 13,
+      color: theme.mutedText,
+      marginTop: -6,
+      marginBottom: 12,
     },
     searchContainer: {
       flexDirection: 'row',
