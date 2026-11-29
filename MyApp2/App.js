@@ -4,6 +4,7 @@ import {
   Alert,
   Animated,
   FlatList,
+  KeyboardAvoidingView,
   Linking,
   Modal,
   Platform,
@@ -21,6 +22,7 @@ import {
 
 const API_URL = 'https://jsonplaceholder.typicode.com/users';
 const FAVORITES_KEY = 'favorites';
+const NOTES_KEY = 'notes';
 
 const SORT_OPTIONS = [
   { key: 'default', label: 'Default' },
@@ -191,6 +193,8 @@ export default function App() {
   const [debouncedSearch, setDebouncedSearch] = useState(''); // search value after the user stops typing
   const [favorites, setFavorites] = useState([]);
   const [favoritesLoaded, setFavoritesLoaded] = useState(false); // true once saved favorites are read
+  const [notes, setNotes] = useState({}); // { [userId]: 'note text' }
+  const [notesLoaded, setNotesLoaded] = useState(false); // true once saved notes are read
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [filterBy, setFilterBy] = useState('city'); // 'city' or 'company'
   const [selectedFilter, setSelectedFilter] = useState(null); // null = All
@@ -253,6 +257,27 @@ export default function App() {
     );
   }, [favorites, favoritesLoaded]);
 
+  // Load saved notes when the app opens
+  useEffect(() => {
+    const loadNotes = async () => {
+      try {
+        const saved = await AsyncStorage.getItem(NOTES_KEY);
+        if (saved) setNotes(JSON.parse(saved));
+      } catch (err) {
+        // If loading fails, just start with no notes
+      } finally {
+        setNotesLoaded(true);
+      }
+    };
+    loadNotes();
+  }, []);
+
+  // Save notes every time they change
+  useEffect(() => {
+    if (!notesLoaded) return; // prevents the initial {} from overwriting saved data
+    AsyncStorage.setItem(NOTES_KEY, JSON.stringify(notes)).catch(() => {});
+  }, [notes, notesLoaded]);
+
   const openLink = async (url, failMessage) => {
     try {
       const supported = await Linking.canOpenURL(url);
@@ -298,6 +323,16 @@ export default function App() {
     } catch (err) {
       Alert.alert('Error', 'Could not share this contact.');
     }
+  };
+
+  // Saves the note of a user; an empty note is removed completely
+  const updateNote = (id, text) => {
+    setNotes((current) => {
+      const next = { ...current };
+      if (text.trim() === '') delete next[id];
+      else next[id] = text;
+      return next;
+    });
   };
 
   const toggleFavorite = (id) => {
@@ -416,6 +451,12 @@ export default function App() {
         <Text style={styles.text}>City: {item.address.city}</Text>
         <Text style={styles.text}>Company: {item.company.name}</Text>
 
+        {!!notes[item.id] && (
+          <Text style={styles.notePreview} numberOfLines={1}>
+            Note: {notes[item.id]}
+          </Text>
+        )}
+
         <Text style={styles.hint}>Tap card for full details</Text>
       </TouchableOpacity>
     );
@@ -448,7 +489,10 @@ export default function App() {
         animationType="slide"
         onRequestClose={() => setSelectedUserId(null)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
           {/* Tapping the dark area outside the card closes the modal */}
           <TouchableOpacity
             style={styles.modalBackdrop}
@@ -458,7 +502,10 @@ export default function App() {
 
           {user && (
             <View style={styles.modalCard}>
-              <ScrollView showsVerticalScrollIndicator={false}>
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+              >
                 <View style={styles.modalHeader}>
                   <View
                     style={[
@@ -524,6 +571,16 @@ export default function App() {
                 {renderDetailRow('Name', user.company.name)}
                 {renderDetailRow('Catchphrase', user.company.catchPhrase)}
                 {renderDetailRow('Business', user.company.bs)}
+
+                <Text style={styles.sectionTitle}>Notes</Text>
+                <TextInput
+                  style={styles.noteInput}
+                  placeholder="Add a note about this contact..."
+                  placeholderTextColor={theme.placeholder}
+                  multiline
+                  value={notes[user.id] || ''}
+                  onChangeText={(text) => updateNote(user.id, text)}
+                />
               </ScrollView>
 
               <TouchableOpacity
@@ -534,7 +591,7 @@ export default function App() {
               </TouchableOpacity>
             </View>
           )}
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     );
   };
@@ -1083,6 +1140,24 @@ const createStyles = (theme) =>
     detailValue: {
       fontSize: 16,
       color: theme.text,
+    },
+    noteInput: {
+      borderWidth: 1,
+      borderColor: theme.inputBorder,
+      backgroundColor: theme.inputBackground,
+      borderRadius: 8,
+      padding: 10,
+      minHeight: 80,
+      fontSize: 16,
+      color: theme.text,
+      textAlignVertical: 'top',
+      marginTop: 4,
+    },
+    notePreview: {
+      marginTop: 6,
+      fontSize: 14,
+      fontStyle: 'italic',
+      color: theme.mutedText,
     },
     closeButton: {
       marginTop: 16,
