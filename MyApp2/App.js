@@ -6,6 +6,7 @@ import {
   FlatList,
   Linking,
   Modal,
+  Platform,
   SafeAreaView,
   ScrollView,
   StatusBar,
@@ -195,6 +196,16 @@ export default function App() {
 
   const openWebsite = (website) => {
     openLink(`https://${website}`, 'Cannot open this website.');
+  };
+
+  const openMap = (user) => {
+    const { lat, lng } = user.address.geo;
+    const label = encodeURIComponent(user.name);
+    const url =
+      Platform.OS === 'ios'
+        ? `https://maps.apple.com/?ll=${lat},${lng}&q=${label}`
+        : `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+    openLink(url, 'Cannot open maps on this device.');
   };
 
   const toggleFavorite = (id) => {
@@ -398,6 +409,9 @@ export default function App() {
                 {renderDetailRow('Suite', user.address.suite)}
                 {renderDetailRow('City', user.address.city)}
                 {renderDetailRow('Zipcode', user.address.zipcode)}
+                {renderDetailRow('Location', 'Open in Maps', () =>
+                  openMap(user)
+                )}
 
                 <Text style={styles.sectionTitle}>Company</Text>
                 {renderDetailRow('Name', user.company.name)}
