@@ -54,7 +54,9 @@ export default function App() {
       <Text style={styles.name}>{item.name}</Text>
       <Text style={styles.text}>Username: {item.username}</Text>
       <Text style={styles.text}>Email: {item.email}</Text>
+      <Text style={styles.text}>Phone: {item.phone}</Text>
       <Text style={styles.text}>City: {item.address.city}</Text>
+      <Text style={styles.text}>Company: {item.company.name}</Text>
     </View>
   );
 
