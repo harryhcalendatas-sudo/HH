@@ -27,6 +27,7 @@ const lightTheme = {
   placeholder: '#999999',
   button: '#2563eb',
   link: '#2563eb',
+  heart: '#e11d48',
   error: 'red',
   spinner: '#2563eb',
 };
@@ -42,6 +43,7 @@ const darkTheme = {
   placeholder: '#888888',
   button: '#3b82f6',
   link: '#60a5fa',
+  heart: '#fb7185',
   error: '#ff6b6b',
   spinner: '#ffffff',
 };
@@ -57,6 +59,8 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState('');
+  const [favorites, setFavorites] = useState([]);
+  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
 
   const fetchUsers = useCallback(async (isRefresh = false) => {
     try {
@@ -107,9 +111,18 @@ export default function App() {
     openLink(`mailto:${email}`, 'No email app is available on this device.');
   };
 
+  const toggleFavorite = (id) => {
+    setFavorites((current) =>
+      current.includes(id)
+        ? current.filter((favId) => favId !== id)
+        : [...current, id]
+    );
+  };
+
   const query = search.trim().toLowerCase();
 
   const filteredData = data.filter((user) => {
+    if (showFavoritesOnly && !favorites.includes(user.id)) return false;
     if (!query) return true;
 
     const searchableText = [
@@ -124,45 +137,68 @@ export default function App() {
     return searchableText.includes(query);
   });
 
-  const renderItem = ({ item }) => (
-    <View style={styles.card}>
-      <Text style={styles.name}>{item.name}</Text>
-      <Text style={styles.text}>Username: {item.username}</Text>
+  const renderItem = ({ item }) => {
+    const isFavorite = favorites.includes(item.id);
 
-      <Text style={styles.text}>
-        Email:{' '}
-        <Text style={styles.link} onPress={() => sendEmail(item.email)}>
-          {item.email}
+    return (
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <Text style={styles.name}>{item.name}</Text>
+          <TouchableOpacity
+            onPress={() => toggleFavorite(item.id)}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Text style={[styles.heart, isFavorite && styles.heartActive]}>
+              {isFavorite ? '♥' : '♡'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        <Text style={styles.text}>Username: {item.username}</Text>
+
+        <Text style={styles.text}>
+          Email:{' '}
+          <Text style={styles.link} onPress={() => sendEmail(item.email)}>
+            {item.email}
+          </Text>
         </Text>
-      </Text>
 
-      <Text style={styles.text}>
-        Phone:{' '}
-        <Text style={styles.link} onPress={() => callPhone(item.phone)}>
-          {item.phone}
+        <Text style={styles.text}>
+          Phone:{' '}
+          <Text style={styles.link} onPress={() => callPhone(item.phone)}>
+            {item.phone}
+          </Text>
         </Text>
-      </Text>
 
-      <Text style={styles.text}>City: {item.address.city}</Text>
-      <Text style={styles.text}>Company: {item.company.name}</Text>
-    </View>
-  );
+        <Text style={styles.text}>City: {item.address.city}</Text>
+        <Text style={styles.text}>Company: {item.company.name}</Text>
+      </View>
+    );
+  };
 
-  const renderEmpty = () => (
-    <View style={styles.emptyContainer}>
-      <Text style={styles.emptyTitle}>No users found</Text>
-      <Text style={styles.empty}>
-        {search.trim()
-          ? `No results for "${search}". Try a different keyword.`
-          : 'There are no users to display.'}
-      </Text>
-      {search.trim() !== '' && (
-        <TouchableOpacity style={styles.button} onPress={() => setSearch('')}>
-          <Text style={styles.buttonText}>Clear search</Text>
-        </TouchableOpacity>
-      )}
-    </View>
-  );
+  const renderEmpty = () => {
+    let title = 'No users found';
+    let message = 'There are no users to display.';
+
+    if (showFavoritesOnly && !search.trim()) {
+      title = 'No favorites yet';
+      message = 'Tap the heart on a user to add them to your favorites.';
+    } else if (search.trim()) {
+      message = `No results for "${search}". Try a different keyword.`;
+    }
+
+    return (
+      <View style={styles.emptyContainer}>
+        <Text style={styles.emptyTitle}>{title}</Text>
+        <Text style={styles.empty}>{message}</Text>
+        {search.trim() !== '' && (
+          <TouchableOpacity style={styles.button} onPress={() => setSearch('')}>
+            <Text style={styles.buttonText}>Clear search</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    );
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -187,6 +223,25 @@ export default function App() {
             <Text style={styles.clearText}>✕</Text>
           </TouchableOpacity>
         )}
+      </View>
+
+      <View style={styles.filterRow}>
+        <TouchableOpacity
+          style={[
+            styles.filterButton,
+            showFavoritesOnly && styles.filterButtonActive,
+          ]}
+          onPress={() => setShowFavoritesOnly((prev) => !prev)}
+        >
+          <Text
+            style={[
+              styles.filterText,
+              showFavoritesOnly && styles.filterTextActive,
+            ]}
+          >
+            {showFavoritesOnly ? '♥' : '♡'} Favorites only ({favorites.length})
+          </Text>
+        </TouchableOpacity>
       </View>
 
       {loading ? (
@@ -261,6 +316,31 @@ const createStyles = (theme) =>
       fontSize: 12,
       fontWeight: 'bold',
     },
+    filterRow: {
+      flexDirection: 'row',
+      marginHorizontal: 16,
+      marginBottom: 12,
+    },
+    filterButton: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: theme.inputBorder,
+      backgroundColor: theme.inputBackground,
+    },
+    filterButtonActive: {
+      backgroundColor: theme.heart,
+      borderColor: theme.heart,
+    },
+    filterText: {
+      fontSize: 14,
+      color: theme.text,
+      fontWeight: '600',
+    },
+    filterTextActive: {
+      color: '#ffffff',
+    },
     center: {
       flex: 1,
       justifyContent: 'center',
@@ -277,11 +357,25 @@ const createStyles = (theme) =>
       borderRadius: 8,
       marginBottom: 10,
     },
+    cardHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 4,
+    },
     name: {
+      flex: 1,
       fontSize: 18,
       fontWeight: 'bold',
-      marginBottom: 4,
       color: theme.title,
+    },
+    heart: {
+      fontSize: 26,
+      color: theme.mutedText,
+      marginLeft: 8,
+    },
+    heartActive: {
+      color: theme.heart,
     },
     text: {
       fontSize: 16,
